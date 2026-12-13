@@ -283,4 +283,12 @@ The exhaustive baseline ranks all possible cross-dataset record pairs. It is not
 
 The token-based blocking experiment is a simplified filtering approach based on shared product-name tokens.
 
-The project does not implement
+The project does not implement the complete progressive entity matching framework described in the original research paper. In particular, it does not reproduce all of the original framework's filtering, scheduling, weighting, and matching components.
+
+Other limitations include:
+- Only one benchmark dataset, Abt-Buy, is evaluated.
+- Spelling noise is limited to adjacent-character transpositions.
+- Blocking can exclude genuine matches when records do not share product-name tokens.
+- Evaluation focuses on progressive recall rather than precision, F1-score, or threshold-based classification.
+- Runtime and memory measurements depend on the experimental environment.
+The results should therefore be interpreted as an experimental evaluation of selected progressive matching techniques rather than a complete reproduction of the original framework.
