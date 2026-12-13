@@ -1,0 +1,32 @@
+PROGRESSIVE ENTITY MATCHING
+BASELINE DATA QUALITY REPORT
+Dataset: Abt-Buy
+
+1. DATASET SIZE
+Abt records: 1081
+Buy records: 1092
+Ground-truth matching pairs: 1097
+
+2. EXISTING MISSING VALUES
+
+ABT:
+id: 0
+name: 0
+description: 0
+price: 663
+
+BUY:
+id: 0
+name: 0
+description: 441
+manufacturer: 6
+price: 502
+
+GROUND TRUTH:
+idAbt: 0
+idBuy: 0
+
+3. NOTES
+These missing values exist in the original dataset.
+They must be preserved as the natural missing-value baseline.
+Artificial missingness will be introduced separately.
