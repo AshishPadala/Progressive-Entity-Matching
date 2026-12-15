@@ -8,6 +8,7 @@ from rapidfuzz import fuzz
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 
 ORIGINAL_DIR = PROJECT_DIR / "datasets" / "original" / "Abt-Buy"
+CORRUPTED_DIR = PROJECT_DIR / "datasets" / "corrupted"
 RESULTS_DIR = PROJECT_DIR / "results" / "tables"
 
 CHECKPOINTS = [1, 5, 10, 20, 50, 100]
@@ -26,16 +27,32 @@ def tokenize(value):
     }
 
 
-def load_datasets():
-    abt = pd.read_csv(
-        ORIGINAL_DIR / "Abt.csv",
-        encoding="cp1252"
-    )
+def load_datasets(condition="original", rate=None, seed=None):
+    """Load original or corrupted datasets and original ground truth."""
 
-    buy = pd.read_csv(
-        ORIGINAL_DIR / "Buy.csv",
-        encoding="cp1252"
-    )
+    if condition == "original":
+        abt_path = ORIGINAL_DIR / "Abt.csv"
+        buy_path = ORIGINAL_DIR / "Buy.csv"
+    else:
+        if rate is None or seed is None:
+            raise ValueError(
+                "Corrupted experiments require both rate and seed."
+            )
+
+        percentage = int(rate * 100)
+
+        abt_path = (
+            CORRUPTED_DIR /
+            f"Abt_{condition}_{percentage}_seed{seed}.csv"
+        )
+
+        buy_path = (
+            CORRUPTED_DIR /
+            f"Buy_{condition}_{percentage}_seed{seed}.csv"
+        )
+
+    abt = pd.read_csv(abt_path, encoding="cp1252")
+    buy = pd.read_csv(buy_path, encoding="cp1252")
 
     ground_truth = pd.read_csv(
         ORIGINAL_DIR / "abt_buy_perfectMapping.csv"
@@ -53,12 +70,9 @@ def generate_candidates(abt, buy):
         for token in tokenize(buy_row["name"]):
             inverted_index[token].append(buy_row["id"])
 
-    buy_ids = set(buy["id"])
-
     candidates = set()
 
     for _, abt_row in abt.iterrows():
-
         abt_tokens = tokenize(abt_row["name"])
 
         for token in abt_tokens:
@@ -69,10 +83,11 @@ def generate_candidates(abt, buy):
 
 
 def calculate_similarity(abt_row, buy_row):
+    """Average available name and description similarities."""
+
     scores = []
 
     for column in ["name", "description"]:
-
         value1 = abt_row[column]
         value2 = buy_row[column]
 
@@ -90,19 +105,26 @@ def calculate_similarity(abt_row, buy_row):
     return sum(scores) / len(scores)
 
 
-def run_blocking():
+def run_blocking(condition="original", rate=None, seed=None):
 
-    abt, buy, ground_truth = load_datasets()
+    abt, buy, ground_truth = load_datasets(
+        condition=condition,
+        rate=rate,
+        seed=seed
+    )
 
     print("TOKEN-BASED BLOCKING EXPERIMENT")
     print("--------------------------------")
+    print("Condition:", condition)
+    print("Rate:", rate)
+    print("Seed:", seed)
+    print("Abt records:", len(abt))
+    print("Buy records:", len(buy))
 
     candidates = generate_candidates(abt, buy)
 
     total_possible = len(abt) * len(buy)
 
-    print("Abt records:", len(abt))
-    print("Buy records:", len(buy))
     print("Total possible pairs:", total_possible)
     print("Candidate pairs after blocking:", len(candidates))
 
@@ -118,7 +140,6 @@ def run_blocking():
     results = []
 
     for id_abt, id_buy in candidates:
-
         score = calculate_similarity(
             abt_lookup[id_abt],
             buy_lookup[id_buy]
@@ -130,15 +151,15 @@ def run_blocking():
             "similarity": score
         })
 
-    predictions = pd.DataFrame(results)
+    predictions = pd.DataFrame(
+        results,
+        columns=["idAbt", "idBuy", "similarity"]
+    )
 
     predictions = predictions.sort_values(
         "similarity",
         ascending=False
     ).reset_index(drop=True)
-
-    output_file = RESULTS_DIR / "blocking_ranked_pairs.csv"
-    predictions.to_csv(output_file, index=False)
 
     true_pairs = set(
         zip(
@@ -147,13 +168,22 @@ def run_blocking():
         )
     )
 
-    results_summary = []
-
     predictions["idAbt"] = predictions["idAbt"].astype(str)
     predictions["idBuy"] = predictions["idBuy"].astype(str)
 
-    for checkpoint in CHECKPOINTS:
+    candidate_pairs = set(
+        zip(predictions["idAbt"], predictions["idBuy"])
+    )
 
+    retained_matches = len(candidate_pairs & true_pairs)
+
+    candidate_recall = (
+        retained_matches / len(true_pairs)
+    )
+
+    results_summary = []
+
+    for checkpoint in CHECKPOINTS:
         number_to_check = int(
             len(predictions) * checkpoint / 100
         )
@@ -161,10 +191,7 @@ def run_blocking():
         top_pairs = predictions.head(number_to_check)
 
         found_pairs = set(
-            zip(
-                top_pairs["idAbt"],
-                top_pairs["idBuy"]
-            )
+            zip(top_pairs["idAbt"], top_pairs["idBuy"])
         )
 
         matches_found = len(found_pairs & true_pairs)
@@ -180,8 +207,29 @@ def run_blocking():
 
     summary = pd.DataFrame(results_summary)
 
-    summary_file = RESULTS_DIR / "blocking_progressive_recall.csv"
+    if condition == "original":
+        suffix = "original"
+    else:
+        suffix = f"{condition}_{int(rate * 100)}_seed{seed}"
+
+    output_file = (
+        RESULTS_DIR / f"blocking_{suffix}_ranked_pairs.csv"
+    )
+
+    summary_file = (
+        RESULTS_DIR / f"blocking_{suffix}_progressive_recall.csv"
+    )
+
+    predictions.to_csv(output_file, index=False)
     summary.to_csv(summary_file, index=False)
+
+    print("\nBLOCKING PERFORMANCE")
+    print("--------------------")
+    print("Ground-truth matches:", len(true_pairs))
+    print("Matches retained by blocking:", retained_matches)
+    print("Matches excluded by blocking:",
+          len(true_pairs) - retained_matches)
+    print(f"Candidate recall: {candidate_recall:.4f}")
 
     print("\nPROGRESSIVE RECALL")
     print("------------------")
@@ -190,6 +238,19 @@ def run_blocking():
     print("\nResults saved:")
     print(output_file)
     print(summary_file)
+
+    return {
+        "condition": condition,
+        "rate": rate,
+        "seed": seed,
+        "total_possible_pairs": total_possible,
+        "candidate_pairs": len(candidates),
+        "candidate_reduction_percent": reduction,
+        "ground_truth_matches": len(true_pairs),
+        "retained_matches": retained_matches,
+        "excluded_matches": len(true_pairs) - retained_matches,
+        "candidate_recall": candidate_recall
+    }
 
 
 if __name__ == "__main__":
