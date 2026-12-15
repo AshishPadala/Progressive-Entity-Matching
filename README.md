@@ -1,20 +1,33 @@
 # The Impact of Data Quality on Progressive Entity Matching: An Experimental Evaluation of Noise, Missing Values, and Matching Performance
 
-**Author:** Ashish Chandra Padala  
-**Institution:** Western University  
+**Author:** Ashish Chandra Padala
+**Institution:** Western University
 **Department:** Computer Science
+**Course:** Topics in Data Management (9866 A)
 
 ## 1. Project Overview
 
-This project experimentally investigates how data quality affects progressive entity matching using the Abt-Buy product matching benchmark dataset.
+This project experimentally investigates how data quality affects progressive entity matching using the Abt-Buy product matching benchmark.
 
-The experiments examine the effects of missing values, spelling noise, and combined data corruption on matching performance. Additional experiments evaluate token-based blocking, text normalization, alternative similarity measures, and computational efficiency.
+The experiments examine the effects of missing values, ordinary spelling noise, stronger spelling noise, and combined data corruption on progressive matching performance. Additional experiments investigate name-only matching, alternative similarity measures, token-based blocking, text normalization, equal-budget comparisons, and computational efficiency.
 
 The primary evaluation metric is progressive recall, measured at 1%, 5%, 10%, 20%, 50%, and 100% of ranked candidate pairs examined.
 
-The project also uses multiple random seeds to evaluate the consistency of corruption-related results.
+Multiple random seeds are used to evaluate the consistency of corruption-related results.
 
-## 2. Dataset
+This project is a simplified experimental implementation inspired by research on progressive entity matching. It is not a complete reproduction of the original framework.
+
+## 2. Research Background
+
+This project builds on the concepts and design space explored in:
+
+Maciejewski, J., Nikoletos, K., Papadakis, G., & Velegrakis, Y. (2025). *Progressive Entity Matching: A Design Space Exploration*. Proceedings of the ACM on Management of Data, 3(1), Article 65.
+
+https://doi.org/10.1145/3709715
+
+The paper organizes progressive entity matching into filtering, weighting, scheduling, and matching stages. This project investigates selected aspects of progressive matching, with particular emphasis on how data quality affects candidate ranking, early match retrieval, and blocking performance.
+
+## 3. Dataset
 
 The project uses the Abt-Buy benchmark dataset.
 
@@ -34,9 +47,14 @@ Artificially corrupted datasets are stored in:
 
 `datasets/corrupted/`
 
-The original dataset contains 1,081 Abt records and 1,092 Buy records, producing 1,180,452 possible cross-dataset record pairs. The ground-truth mapping contains 1,097 known matches.
+The original dataset contains:
 
-## 3. Project Structure
+- 1,081 Abt records.
+- 1,092 Buy records.
+- 1,180,452 possible cross-dataset record pairs.
+- 1,097 known ground-truth matches.
+
+## 4. Project Structure
 
 ```text
 Progressive-Entity-Matching/
@@ -63,11 +81,11 @@ Progressive-Entity-Matching/
 └── README.md
 ```
 
-## 4. Requirements and Installation
+## 5. Requirements and Installation
 
 The experiments use Python 3.11.
 
-The principal dependencies are:
+Principal dependencies include:
 
 - pandas
 - NumPy
@@ -79,14 +97,14 @@ The principal dependencies are:
 
 The tested package versions are specified in `requirements.txt`.
 
-Create and activate a virtual environment if necessary:
+Create and activate a virtual environment:
 
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install the dependencies:
+Install dependencies:
 
 ```bash
 pip install -r requirements.txt
@@ -98,26 +116,49 @@ Verify the installation:
 pip check
 ```
 
-## 5. Running the Experiments
+## 6. Running the Experiments
 
-From the project root, execute:
+Run commands from the project root.
+
+The main experiment runner can be executed using:
 
 ```bash
 python run_all_experiments.py
 ```
 
-The experiment runner executes the project scripts in sequence, including:
+Individual experiment scripts can also be executed as Python modules.
 
-1. Corrupted dataset generation.
-2. Original exhaustive baseline matching.
-3. Corruption-specific matching and recall evaluation.
-4. Multiple-seed experiments.
-5. Alternative similarity experiments.
-6. Similarity-method comparison.
-7. Token-based blocking.
-8. Text normalization.
-9. Figure generation.
-10. Runtime and memory profiling.
+Examples:
+
+```bash
+python -m src.corruption.introduce_noise
+```
+
+```bash
+python -m src.matching.baseline_matcher
+```
+
+```bash
+python -m src.evaluation.run_corrupted_baselines
+```
+
+```bash
+python -m src.evaluation.evaluate_multiseed_recall
+```
+
+```bash
+python -m src.evaluation.analyze_missing_values
+```
+
+```bash
+python -m src.evaluation.run_corrupted_blocking
+```
+
+```bash
+python -m src.evaluation.evaluate_equal_budget_blocking
+```
+
+The name-only and plotting experiments are implemented in the evaluation directory.
 
 Generated result tables are saved in:
 
@@ -127,35 +168,41 @@ Generated figures are saved in:
 
 `results/figures/`
 
-The experiment runner may overwrite previously generated result files. Run it from the project root with the required original dataset files available.
+Some experiments depend on outputs generated by earlier scripts. Execute the relevant preparation and matching scripts before running their evaluation scripts.
 
-## 6. Experimental Methods
+The experiment runner and individual scripts may overwrite previously generated results.
 
-### 6.1 Exhaustive Baseline Matching
+## 7. Experimental Methods
+
+### 7.1 Exhaustive Baseline Matching
 
 The exhaustive baseline compares all possible cross-dataset record pairs using RapidFuzz similarity measures.
 
 The default similarity method is `token_sort_ratio`.
 
-Name and description similarity scores are averaged when the corresponding fields are available. Missing fields are excluded from the average; if both fields are unavailable, the similarity score is zero.
+Name and description similarity scores are averaged when the corresponding fields are available. Missing fields are excluded from the average. If neither field is available, the similarity score is zero.
 
 All pairs are ranked in descending order of similarity.
 
-### 6.2 Data Corruption
+### 7.2 Data Corruption
 
-Three corruption conditions are evaluated:
+Four corruption conditions are evaluated:
 
 **Missing values:** Selected values are removed from product name and description fields.
 
-**Spelling noise:** Adjacent unequal characters are transposed in selected product names.
+**Ordinary spelling noise:** Adjacent unequal characters are transposed in selected product names.
 
-**Combined corruption:** Missing-value corruption is applied first, followed by spelling noise on the remaining eligible non-missing names.
+**Strong spelling noise:** Selected product names receive two to three random character-level edits, including substitution, deletion, insertion, and transposition.
+
+**Combined corruption:** Missing-value corruption is applied together with ordinary spelling noise.
 
 The corruption rates are 10%, 20%, and 30%.
 
-### 6.3 Multiple Random Seeds
+For the strong spelling condition, the rate represents the proportion of records selected for corruption. Each selected name receives two to three character-level edits. It does not represent the percentage of characters modified.
 
-To examine variability due to random corruption, experiments use five random seeds:
+### 7.3 Multiple Random Seeds
+
+The experiments use five random seeds:
 
 - 42
 - 123
@@ -163,34 +210,79 @@ To examine variability due to random corruption, experiments use five random see
 - 7
 - 99
 
-Each seed is evaluated across all three corruption conditions and all three corruption rates.
+The four corruption conditions are evaluated at three corruption rates.
 
-Progressive recall is calculated at six checkpoints. The results are summarized using the mean and sample standard deviation across the five seeds.
+Progressive recall is calculated at six checkpoints: 1%, 5%, 10%, 20%, 50%, and 100%.
 
-This produces 45 seed-specific experiment runs for the default similarity method.
+Results are summarized using the mean and sample standard deviation across the five seeds.
 
-### 6.4 Alternative Similarity Method
+### 7.4 Name-Only Matching
 
-The project compares two RapidFuzz similarity measures:
+An additional experiment compares the default name-and-description matching approach with a name-only matching approach.
+
+Both use `token_sort_ratio`.
+
+The comparison evaluates whether product descriptions improve early progressive match retrieval on the original Abt-Buy dataset.
+
+### 7.5 Alternative Similarity Methods
+
+Two RapidFuzz similarity measures are compared:
 
 - `token_sort_ratio`
 - `ratio`
 
 Both methods use the same available name and description fields and the same averaging procedure.
 
-The alternative `ratio` method is evaluated using the same five seeds, corruption conditions, corruption rates, and progressive recall checkpoints.
+The comparison investigates how similarity-method selection affects progressive recall.
 
-The results are compared to assess how similarity-method selection affects early match retrieval.
-
-### 6.5 Token-Based Blocking
+### 7.6 Token-Based Blocking
 
 Candidate pairs are generated when records share at least one normalized product-name token of at least three characters.
 
-The resulting candidate pairs are scored and ranked using the same token-sort similarity approach as the exhaustive baseline.
+Candidate pairs are scored and ranked using the same token-sort similarity approach as the exhaustive baseline.
 
 The blocking experiment evaluates candidate-space reduction and the proportion of ground-truth matches retained.
 
-### 6.6 Text Normalization
+### 7.7 Equal-Budget Blocking Comparison
+
+An additional experiment compares blocking and exhaustive matching using the same number of examined pairs.
+
+The comparison uses the number of pairs generated by the original blocking method as the common evaluation budget.
+
+Both methods are evaluated at the same percentage checkpoints of this budget.
+
+This provides a more controlled comparison of progressive recall under an equal pair-examination budget.
+
+### 7.8 Blocking on Corrupted Data
+
+Blocking is also evaluated under missing-value, ordinary spelling, strong spelling, and combined corruption.
+
+The experiments use the same five random seeds and three corruption rates.
+
+The evaluation measures:
+
+- Number of candidate pairs generated.
+- Candidate-space reduction.
+- Number of ground-truth matches retained.
+- Number of ground-truth matches excluded.
+- Candidate recall.
+
+Candidate recall is calculated relative to all ground-truth matches, not only those retained by blocking.
+
+### 7.9 Missing-Value Pair-Level Analysis
+
+The missing-value analysis examines whether each ground-truth pair retains comparable name and description fields.
+
+Pairs are categorized as:
+
+- Both fields comparable.
+- Name only comparable.
+- Description only comparable.
+- Neither field comparable.
+
+The analysis helps explain why missing values can reduce early progressive recall.
+
+### 7.10 Text Normalization
 
 Text normalization applies:
 
@@ -200,7 +292,7 @@ Text normalization applies:
 
 The experiment compares progressive recall before and after normalization.
 
-### 6.7 Runtime and Memory Evaluation
+### 7.11 Runtime and Memory Evaluation
 
 The exhaustive baseline and token-based blocking methods are profiled separately using the original Abt-Buy dataset.
 
@@ -213,13 +305,11 @@ The evaluation records:
 - Number of evaluated candidate pairs.
 - Candidate-pair reduction.
 
-The measurements are collected in separate processes to provide independent peak-memory measurements.
+Measurements are collected in separate processes to provide independent peak-memory measurements.
 
-### 6.8 Evaluation Metric
+## 8. Evaluation Metric
 
 Progressive recall measures the proportion of ground-truth matches retrieved within the first specified percentage of ranked candidate pairs.
-
-It is calculated as:
 
 \[
 \text{Recall}(k) =
@@ -231,19 +321,68 @@ The evaluation checkpoints are 1%, 5%, 10%, 20%, 50%, and 100% of ranked pairs.
 
 Recall at 100% represents the result after examining the entire evaluated pair space. It does not represent classification accuracy.
 
-## 7. Main Results
+For blocking experiments, candidate recall measures the proportion of all ground-truth matches retained during candidate generation.
 
-### 7.1 Data Quality
+## 9. Main Results
 
-Missing values have a substantial negative effect on early progressive recall.
+### 9.1 Missing Values
 
-At 30% missing-value corruption, mean recall at the 1% checkpoint is approximately 45.10%.
+Missing values substantially reduce early progressive recall.
 
-Adjacent-character spelling noise has a smaller effect. At 30% spelling corruption, mean recall at the 1% checkpoint is approximately 73.84%.
+Mean recall at the 1% checkpoint:
 
-Combined corruption produces the strongest degradation in the tested conditions. At 30% combined corruption, mean recall at the 1% checkpoint is approximately 44.87%.
+| Missing-value rate | Progressive recall |
+|---|---:|
+| 10% | 64.72% |
+| 20% | 55.11% |
+| 30% | 45.10% |
 
-### 7.2 Similarity Methods
+At 30% missingness, approximately 36.01% of ground-truth pairs have neither name nor description available on both records for comparison.
+
+This helps explain the substantial reduction in early match retrieval.
+
+### 9.2 Ordinary and Strong Spelling Noise
+
+Ordinary adjacent-character transposition has a smaller effect on early recall than stronger spelling corruption.
+
+Mean recall at the 1% checkpoint:
+
+| Corruption rate | Ordinary spelling | Strong spelling |
+|---|---:|---:|
+| 10% | 74.80% | 71.23% |
+| 20% | 74.40% | 68.08% |
+| 30% | 73.84% | 64.94% |
+
+Stronger character-level corruption produces a larger reduction in early progressive recall.
+
+### 9.3 Combined Corruption
+
+Combined corruption produces substantial degradation.
+
+Mean recall at the 1% checkpoint:
+
+| Corruption rate | Progressive recall |
+|---|---:|
+| 10% | 64.25% |
+| 20% | 54.57% |
+| 30% | 44.87% |
+
+### 9.4 Name-Only Matching
+
+On the original Abt-Buy dataset, name-only matching improves early progressive recall compared with name-and-description matching.
+
+| Checkpoint | Name + description | Name only |
+|---|---:|---:|
+| 1% | 75.57% | 88.51% |
+| 5% | 91.52% | 95.90% |
+| 10% | 96.08% | 97.45% |
+| 20% | 97.81% | 98.63% |
+| 50% | 99.18% | 99.18% |
+| 100% | 100% | 100% |
+
+This result suggests that product names provide a stronger early ranking signal than the combined name-and-description representation for this particular dataset.
+
+### 9.5 Similarity Methods
 
 Across the 54 matched experimental comparisons, `token_sort_ratio` achieves an average recall of 78.14%, compared with 75.83% for `ratio`.
 
@@ -251,15 +390,53 @@ The average difference is approximately 2.31 percentage points in favour of `tok
 
 The token-sort method performs better in 45 comparisons, while the remaining nine comparisons are ties at the 100% checkpoint.
 
-### 7.3 Blocking Performance
+### 9.6 Original Blocking Performance
 
 Token-based blocking reduces the candidate pair space by approximately 86.42%.
 
-It retains 1,084 of the 1,097 ground-truth matches, corresponding to approximately 98.81% match retrieval.
+It retains 1,084 of the 1,097 ground-truth matches, corresponding to approximately 98.81% candidate recall.
 
 Thirteen known matches are excluded during candidate generation.
 
-### 7.4 Runtime and Memory
+### 9.7 Equal-Budget Blocking
+
+At a common budget of 160,302 examined pairs:
+
+| Checkpoint | Exhaustive recall | Blocking recall |
+|---|---:|---:|
+| 1% | 38.20% | 38.10% |
+| 5% | 69.55% | 69.74% |
+| 10% | 80.77% | 82.04% |
+| 20% | 88.06% | 89.61% |
+| 50% | 93.62% | 96.99% |
+| 100% | 96.90% | 98.81% |
+
+Under this equal-budget comparison, blocking achieves higher recall at most checkpoints, with a very small difference at the 1% checkpoint.
+
+These results are specific to the Abt-Buy dataset and the implemented methods.
+
+### 9.8 Blocking on Corrupted Data
+
+Blocking candidate recall decreases substantially under missing-value corruption.
+
+| Condition | Rate | Mean candidate recall |
+|---|---:|---:|
+| Missing | 10% | 80.40% |
+| Missing | 20% | 63.37% |
+| Missing | 30% | 48.81% |
+| Spelling | 10% | 98.60% |
+| Spelling | 20% | 98.43% |
+| Spelling | 30% | 98.38% |
+| Strong spelling | 10% | 97.90% |
+| Strong spelling | 20% | 97.32% |
+| Strong spelling | 30% | 96.26% |
+| Combined | 10% | 80.31% |
+| Combined | 20% | 63.21% |
+| Combined | 30% | 48.46% |
+
+The results show that name-based blocking is particularly sensitive to missing values because missing names reduce the opportunity for records to share blocking tokens.
+
+### 9.9 Runtime and Memory
 
 On the original Abt-Buy dataset, the profiling experiment reports:
 
@@ -273,22 +450,40 @@ In this profiling run, blocking reduces execution time and peak memory while eva
 
 These measurements represent the observed run on the experimental machine and should not be interpreted as universal performance guarantees.
 
-### 7.5 Text Normalization
+### 9.10 Text Normalization
 
 The tested text-normalization procedure does not improve early progressive recall compared with the original text representation.
 
-## 8. Important Scope and Limitations
+## 10. Important Scope and Limitations
 
 The exhaustive baseline ranks all possible cross-dataset record pairs. It is not a candidate-filtering algorithm.
 
 The token-based blocking experiment is a simplified filtering approach based on shared product-name tokens.
 
-The project does not implement the complete progressive entity matching framework described in the original research paper. In particular, it does not reproduce all of the original framework's filtering, scheduling, weighting, and matching components.
+The project does not implement the complete progressive entity matching framework described by Maciejewski et al. (2025). In particular, it does not reproduce all filtering, weighting, scheduling, and matching components of that framework.
 
 Other limitations include:
+
 - Only one benchmark dataset, Abt-Buy, is evaluated.
-- Spelling noise is limited to adjacent-character transpositions.
+- The corruption models are synthetic and may not represent every real-world data-quality problem.
+- Strong spelling noise applies two to three random character-level edits to selected names; it is not a general model of all spelling errors.
 - Blocking can exclude genuine matches when records do not share product-name tokens.
 - Evaluation focuses on progressive recall rather than precision, F1-score, or threshold-based classification.
 - Runtime and memory measurements depend on the experimental environment.
-The results should therefore be interpreted as an experimental evaluation of selected progressive matching techniques rather than a complete reproduction of the original framework.
+- Results should not be generalized beyond the tested dataset and implementation without further evaluation.
+
+The findings should therefore be interpreted as an experimental evaluation of selected progressive matching techniques rather than a complete reproduction of the original framework.
+
+## 11. Reproducibility and Repository
+
+The source code, original and corrupted datasets, selected experimental outputs, and generated figures are organized in this repository.
+
+GitHub repository:
+
+https://github.com/AshishPadala/Progressive-Entity-Matching
+
+The experiment scripts and documented dependencies provide the basis for reproducing the reported results. Some intermediate ranked-pair outputs are generated locally rather than stored in the repository because of their large file sizes.
+
+## 12. References
+
+Maciejewski, J., Nikoletos, K., Papadakis, G., & Velegrakis, Y. (2025). Progressive Entity Matching: A Design Space Exploration. *Proceedings of the ACM on Management of Data*, 3(1), Article 65. https://doi.org/10.1145/3709715
