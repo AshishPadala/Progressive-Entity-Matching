@@ -2,6 +2,7 @@
 import pandas as pd
 import numpy as np
 from pathlib import Path
+import string
 
 # Project directories
 PROJECT_DIR = Path(__file__).resolve().parents[2]
@@ -12,6 +13,10 @@ OUTPUT_DIR = PROJECT_DIR / "datasets" / "corrupted"
 # Experimental settings
 RANDOM_SEEDS = [42, 123, 2025, 7, 99]
 CORRUPTION_RATES = [0.10, 0.20, 0.30]
+
+# Strong spelling-noise settings
+MIN_STRONG_EDITS = 2
+MAX_STRONG_EDITS = 3
 
 
 def load_datasets():
@@ -41,7 +46,7 @@ def introduce_missing_values(df, rate, seed):
 
 
 def introduce_spelling_noise(df, rate, seed):
-    """Transpose one adjacent pair of different characters in selected names."""
+    """Transpose one adjacent pair of different characters."""
     corrupted = df.copy()
     rng = np.random.default_rng(seed)
 
@@ -74,8 +79,75 @@ def introduce_spelling_noise(df, rate, seed):
     return corrupted
 
 
+def introduce_strong_spelling_noise(df, rate, seed):
+    """
+    Apply multiple character-level errors to selected product names.
+
+    Each selected name receives 2-3 randomly chosen edits:
+    substitution, deletion, insertion, or transposition.
+    """
+    corrupted = df.copy()
+    rng = np.random.default_rng(seed)
+
+    eligible_indices = corrupted.index[corrupted["name"].notna()]
+    number_to_change = int(len(eligible_indices) * rate)
+
+    selected_indices = rng.choice(
+        eligible_indices,
+        size=number_to_change,
+        replace=False
+    )
+
+    alphabet = string.ascii_lowercase + string.digits
+
+    for index in selected_indices:
+        value = str(corrupted.at[index, "name"])
+
+        if len(value.strip()) < 3:
+            continue
+
+        characters = list(value.lower())
+
+        number_of_edits = int(
+            rng.integers(MIN_STRONG_EDITS, MAX_STRONG_EDITS + 1)
+        )
+
+        for _ in range(number_of_edits):
+            operation = rng.choice([
+                "substitution",
+                "deletion",
+                "insertion",
+                "transposition"
+            ])
+
+            if operation == "substitution" and characters:
+                position = int(rng.integers(0, len(characters)))
+                replacement = rng.choice(list(alphabet))
+                characters[position] = replacement
+
+            elif operation == "deletion" and len(characters) > 3:
+                position = int(rng.integers(0, len(characters)))
+                del characters[position]
+
+            elif operation == "insertion":
+                position = int(rng.integers(0, len(characters) + 1))
+                inserted = rng.choice(list(alphabet))
+                characters.insert(position, inserted)
+
+            elif operation == "transposition" and len(characters) > 1:
+                position = int(rng.integers(0, len(characters) - 1))
+                characters[position], characters[position + 1] = (
+                    characters[position + 1],
+                    characters[position]
+                )
+
+        corrupted.at[index, "name"] = "".join(characters)
+
+    return corrupted
+
+
 def introduce_combined_corruption(df, missing_rate, spelling_rate, seed):
-    """Apply missing-value corruption followed by spelling noise."""
+    """Apply missing-value corruption followed by original spelling noise."""
     corrupted = introduce_missing_values(
         df, missing_rate, seed
     )
@@ -108,15 +180,23 @@ def main():
         for rate in CORRUPTION_RATES:
             percentage = int(rate * 100)
 
-            # Missing-value corruption
+            # Original missing-value corruption
             abt_missing = introduce_missing_values(abt, rate, seed)
             buy_missing = introduce_missing_values(buy, rate, seed)
 
-            # Spelling-noise corruption
+            # Original spelling-noise corruption
             abt_spelling = introduce_spelling_noise(abt, rate, seed)
             buy_spelling = introduce_spelling_noise(buy, rate, seed)
 
-            # Combined corruption
+            # Strong spelling-noise corruption
+            abt_strong = introduce_strong_spelling_noise(
+                abt, rate, seed
+            )
+            buy_strong = introduce_strong_spelling_noise(
+                buy, rate, seed
+            )
+
+            # Original combined corruption
             abt_combined = introduce_combined_corruption(
                 abt, rate, rate, seed
             )
@@ -127,6 +207,7 @@ def main():
             datasets = {
                 "missing": (abt_missing, buy_missing),
                 "spelling": (abt_spelling, buy_spelling),
+                "strong_spelling": (abt_strong, buy_strong),
                 "combined": (abt_combined, buy_combined)
             }
 

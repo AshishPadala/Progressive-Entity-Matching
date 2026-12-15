@@ -8,7 +8,14 @@ RESULTS_DIR = PROJECT_DIR / "results" / "tables"
 DATA_DIR = PROJECT_DIR / "datasets" / "original" / "Abt-Buy"
 
 RANDOM_SEEDS = [42, 123, 2025, 7, 99]
-CONDITIONS = ["missing", "spelling", "combined"]
+
+CONDITIONS = [
+    "missing",
+    "spelling",
+    "strong_spelling",
+    "combined"
+]
+
 RATES = [10, 20, 30]
 
 CHECKPOINTS = [0.01, 0.05, 0.10, 0.20, 0.50, 1.00]

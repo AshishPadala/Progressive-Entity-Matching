@@ -9,16 +9,52 @@ from src.matching.baseline_matcher import run_baseline
 
 
 def main():
-    conditions = ["missing", "spelling", "combined"]
+    conditions = [
+        "missing",
+        "spelling",
+        "strong_spelling",
+        "combined"
+    ]
+
     rates = [0.10, 0.20, 0.30]
+    seeds = [42, 123, 2025, 7, 99]
+
+    total_runs = len(conditions) * len(rates) * len(seeds)
+    completed_runs = 0
+
+    print("=" * 65)
+    print("CORRUPTED DATASET BASELINE EXPERIMENTS")
+    print("=" * 65)
+    print("Conditions:", conditions)
+    print("Rates:", rates)
+    print("Seeds:", seeds)
+    print("Total runs:", total_runs)
 
     for condition in conditions:
         for rate in rates:
-            print("\n" + "=" * 55)
-            print(f"RUNNING {condition.upper()} BASELINE AT {int(rate * 100)}%")
-            print("=" * 55)
+            for seed in seeds:
+                completed_runs += 1
 
-            run_baseline(condition, rate)
+                print("\n" + "=" * 65)
+                print(
+                    f"RUN {completed_runs}/{total_runs}: "
+                    f"{condition.upper()} | "
+                    f"{int(rate * 100)}% | SEED {seed}"
+                )
+                print("=" * 65)
+
+                run_baseline(
+                    condition=condition,
+                    rate=rate,
+                    seed=seed,
+                    similarity_method="token_sort_ratio",
+                    matching_fields=("name", "description")
+                )
+
+    print("\n" + "=" * 65)
+    print("ALL CORRUPTED BASELINE EXPERIMENTS COMPLETED")
+    print("Total runs:", completed_runs)
+    print("=" * 65)
 
 
 if __name__ == "__main__":
