@@ -64,27 +64,20 @@ def compare_text(value1, value2, similarity_method="token_sort_ratio"):
 def calculate_similarity(
     abt_row,
     buy_row,
-    similarity_method="token_sort_ratio"
+    similarity_method="token_sort_ratio",
+    matching_fields=("name", "description")
 ):
     scores = []
 
-    name_score = compare_text(
-        abt_row["name"],
-        buy_row["name"],
-        similarity_method
-    )
+    for field in matching_fields:
+        field_score = compare_text(
+            abt_row[field],
+            buy_row[field],
+            similarity_method
+        )
 
-    description_score = compare_text(
-        abt_row["description"],
-        buy_row["description"],
-        similarity_method
-    )
-
-    if name_score is not None:
-        scores.append(name_score)
-
-    if description_score is not None:
-        scores.append(description_score)
+        if field_score is not None:
+            scores.append(field_score)
 
     if not scores:
         return 0
@@ -96,12 +89,16 @@ def run_baseline(
     condition="original",
     rate=None,
     seed=None,
-    similarity_method="token_sort_ratio"
+    similarity_method="token_sort_ratio",
+    matching_fields=("name", "description")
 ):
     if similarity_method not in SIMILARITY_METHODS:
         raise ValueError(
             f"Similarity method must be one of {SIMILARITY_METHODS}"
         )
+
+    if not matching_fields:
+        raise ValueError("At least one matching field is required.")
 
     abt, buy, ground_truth = load_datasets(
         condition=condition,
@@ -113,6 +110,7 @@ def run_baseline(
     print("Rate:", rate)
     print("Seed:", seed)
     print("Similarity method:", similarity_method)
+    print("Matching fields:", matching_fields)
     print("Abt records:", len(abt))
     print("Buy records:", len(buy))
     print("Ground-truth matches:", len(ground_truth))
@@ -124,7 +122,8 @@ def run_baseline(
             score = calculate_similarity(
                 abt_row,
                 buy_row,
-                similarity_method
+                similarity_method,
+                matching_fields
             )
 
             results.append({
@@ -142,24 +141,30 @@ def run_baseline(
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Preserve the original filenames for token_sort_ratio.
-    # Add a suffix only for alternative similarity methods.
     method_suffix = (
         "" if similarity_method == "token_sort_ratio"
         else f"_{similarity_method}"
     )
 
+    fields_suffix = (
+        "" if tuple(matching_fields) == ("name", "description")
+        else "_name_only" if tuple(matching_fields) == ("name",)
+        else "_custom_fields"
+    )
+
     if condition == "original":
-        filename = f"baseline{method_suffix}_ranked_pairs.csv"
+        filename = (
+            f"baseline{method_suffix}{fields_suffix}_ranked_pairs.csv"
+        )
     elif seed is None:
         filename = (
             f"baseline_{condition}_{int(rate * 100)}"
-            f"{method_suffix}.csv"
+            f"{method_suffix}{fields_suffix}.csv"
         )
     else:
         filename = (
             f"baseline_{condition}_{int(rate * 100)}"
-            f"_seed{seed}{method_suffix}.csv"
+            f"_seed{seed}{method_suffix}{fields_suffix}.csv"
         )
 
     output_file = RESULTS_DIR / filename
